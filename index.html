@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f5f6f8">
+<title>截止日期 · 事件表</title>
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#ffffff; --line:#e5e8ee; --text:#1a1f27; --muted:#6b7785;
+    --accent:#2563eb; --accent-weak:rgba(37,99,235,.16); --hover:#f8fafc;
+    --head-bg:#fafbfc; --input-bg:#f3f5f8;
+    --danger:#dc2626; --today:#ea580c; --soon:#d97706; --week:#b45309;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b0f16; --card:#111722; --line:#232c3a; --text:#e7ebf1; --muted:#8d99ab;
+      --accent:#3b82f6; --accent-weak:rgba(59,130,246,.28); --hover:#151d29;
+      --head-bg:#0e141d; --input-bg:#1a2230;
+      --danger:#f87171; --today:#fb923c; --soon:#fbbf24; --week:#f59e0b;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-text-size-adjust:100%;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .app{max-width:880px;margin:0 auto;padding:30px 18px 56px}
+
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-bottom:18px}
+  header .titles{flex:1 1 auto;min-width:0}
+  h1{font-size:20px;line-height:1.3;margin:0 0 4px;letter-spacing:.2px;font-weight:650}
+  .sub{margin:0;color:var(--muted);font-size:13px}
+  .stats{margin:0;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+
+  /* ---------- 添加区 ---------- */
+  .add{
+    display:grid;grid-template-columns:180px minmax(0,1fr) auto;gap:10px;align-items:end;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:14px;margin-bottom:14px;
+    box-shadow:0 1px 2px rgba(15,23,42,.05);
+  }
+  .field{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .field > span{font-size:12px;color:var(--muted);letter-spacing:.3px}
+  .field input{
+    width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:10px;
+    background:var(--input-bg);color:var(--text);font:inherit;font-size:16px;outline:none;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  .field input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-weak);background:var(--card)}
+  .field input::placeholder{color:var(--muted)}
+  .add .btn-add{
+    height:44px;padding:0 22px;border:0;border-radius:10px;background:var(--accent);color:#fff;
+    font:inherit;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap;
+    transition:filter .15s,transform .05s;
+  }
+  .add .btn-add:hover{filter:brightness(1.06)}
+  .add .btn-add:active{transform:translateY(1px)}
+
+  /* ---------- 表格 ---------- */
+  .board{
+    background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    box-shadow:0 1px 2px rgba(15,23,42,.05);
+  }
+  table{width:100%;border-collapse:collapse;table-layout:fixed}
+  thead th{
+    text-align:left;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.6px;
+    padding:11px 14px;background:var(--head-bg);border-bottom:1px solid var(--line);
+  }
+  th.col-date{width:236px}
+  th.col-act{width:48px}
+  tbody tr{border-bottom:1px solid var(--line);transition:background .15s}
+  tbody tr:last-child{border-bottom:0}
+  tbody tr:hover{background:var(--hover)}
+  td{padding:7px 14px;vertical-align:middle}
+  td:first-child{border-left:3px solid var(--stripe,transparent)}
+
+  .datewrap{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;row-gap:4px}
+  .edit{
+    width:100%;min-width:0;border:0;background:transparent;color:inherit;
+    font:inherit;font-size:15px;padding:7px 8px;border-radius:8px;outline:none;
+    transition:background .15s,box-shadow .15s;
+  }
+  textarea.edit{
+    display:block;resize:none;overflow:hidden;min-height:36px;line-height:1.45;
+    white-space:pre-wrap;word-break:break-word;
+  }
+  .edit::placeholder{color:var(--muted);opacity:.75}
+  .edit:hover{background:var(--input-bg)}
+  .edit:focus{background:var(--input-bg);box-shadow:0 0 0 2px var(--accent-weak)}
+  .datewrap .edit[type=date]{flex:1 1 auto;min-width:150px}
+  input[type=date]::-webkit-calendar-picker-indicator{opacity:.5;cursor:pointer}
+  input[type=date]::-webkit-calendar-picker-indicator:hover{opacity:.85}
+
+  .tag{
+    flex:0 0 auto;font-size:11.5px;line-height:1;padding:5px 8px;border-radius:999px;
+    white-space:nowrap;background:rgba(107,119,133,.12);color:var(--muted);
+    font-variant-numeric:tabular-nums;
+  }
+  tr.u-overdue{--stripe:var(--danger)}
+  tr.u-overdue .tag{background:rgba(220,38,38,.12);color:var(--danger);font-weight:600}
+  tr.u-today{--stripe:var(--today)}
+  tr.u-today .tag{background:rgba(234,88,12,.14);color:var(--today);font-weight:600}
+  tr.u-soon{--stripe:var(--soon)}
+  tr.u-soon .tag{background:rgba(217,119,6,.13);color:var(--soon);font-weight:600}
+  tr.u-week{--stripe:var(--week)}
+  tr.u-week .tag{background:rgba(180,83,9,.11);color:var(--week)}
+  tr.u-later{--stripe:transparent}
+
+  .del{
+    width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--muted);
+    font-size:13px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    transition:background .15s,color .15s;
+  }
+  .del:hover{background:rgba(220,38,38,.12);color:var(--danger)}
+  .cell-act{text-align:center}
+
+  @keyframes flashbg{from{background:var(--accent-weak)}to{background:transparent}}
+  tr.flash{animation:flashbg 1.2s ease-out}
+
+  .board.is-empty table{display:none}
+  .empty{margin:0;padding:34px 16px;text-align:center;color:var(--muted);font-size:14px}
+  .empty[hidden]{display:none}
+
+  /* ---------- 工具条 ---------- */
+  .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .tools button{
+    border:1px solid var(--line);background:var(--card);color:var(--muted);
+    border-radius:9px;padding:8px 13px;font:inherit;font-size:13px;cursor:pointer;
+    transition:color .15s,border-color .15s;
+  }
+  .tools button:hover{color:var(--text);border-color:var(--accent)}
+  .tools .spacer{flex:1 1 auto}
+  .tools .hint{font-size:12px;color:var(--muted);align-self:center}
+
+  /* ---------- 提示条 ---------- */
+  #toast{
+    position:fixed;left:50%;bottom:26px;transform:translateX(-50%);
+    display:flex;align-items:center;gap:14px;
+    background:#111827;color:#f9fafb;padding:11px 16px;border-radius:11px;
+    font-size:14px;box-shadow:0 12px 34px rgba(0,0,0,.28);z-index:30;
+    max-width:calc(100% - 32px);
+  }
+  #toast[hidden]{display:none}
+  #toast .undo{
+    border:0;background:none;color:#93c5fd;font:inherit;font-size:14px;font-weight:600;
+    cursor:pointer;padding:0;white-space:nowrap;
+  }
+
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* ---------- 手机端：表格转卡片 ---------- */
+  @media (max-width:680px){
+    .app{padding:20px 12px 40px}
+    header{align-items:flex-start}
+    h1{font-size:18px}
+    .stats{width:100%;margin-top:-2px}
+
+    .add{grid-template-columns:1fr;gap:11px;padding:12px}
+    .add .btn-add{height:46px;width:100%}
+
+    .board{background:transparent;border:0;box-shadow:none;overflow:visible}
+    table,thead,tbody,tr,th,td{display:block}
+    thead{display:none}
+    tbody tr{
+      background:var(--card);border:1px solid var(--line);
+      border-left:3px solid var(--stripe,transparent);
+      border-radius:12px;padding:11px 13px;margin-bottom:10px;position:relative;
+      box-shadow:0 1px 2px rgba(15,23,42,.05);
+    }
+    tbody tr:hover{background:var(--card)}
+    td{padding:0;border:0}
+    td:first-child{border-left:0}
+    .cell-act{position:absolute;top:7px;right:7px;width:34px}
+    .del{width:34px;height:34px}
+    .cell-date{padding-right:40px;margin-bottom:6px}
+    .cell-date::before,.cell-text::before{
+      content:attr(data-label);display:block;font-size:11px;letter-spacing:.6px;
+      color:var(--muted);margin-bottom:1px;
+    }
+    .edit{padding:8px 8px;font-size:16px}
+    .tag{font-size:11px;padding:4px 7px}
+    .empty{padding:26px 12px}
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <div class="titles">
+      <h1>截止日期事件表</h1>
+      <p class="sub">新增后自动按截止日期排序，越紧迫越靠前 · 手机与电脑都能直接修改</p>
+    </div>
+    <p class="stats" id="stats"></p>
+  </header>
+
+  <form class="add" id="addForm" autocomplete="off">
+    <label class="field">
+      <span>截止日期</span>
+      <input type="date" id="newDate" aria-label="新事件的截止日期">
+    </label>
+    <label class="field">
+      <span>事件详情</span>
+      <input type="text" id="newText" placeholder="要做什么？例如：提交季度报告" maxlength="500" aria-label="新事件的详情" required>
+    </label>
+    <button type="submit" class="btn-add">添加</button>
+  </form>
+
+  <section class="board" aria-label="截止日期事件表">
+    <table>
+      <caption class="sr">按截止日期由近到远排列的事件表</caption>
+      <thead>
+        <tr>
+          <th class="col-date" scope="col">截止日期</th>
+          <th class="col-text" scope="col">事件详情</th>
+          <th class="col-act" scope="col"><span class="sr">操作</span></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <p class="empty" id="empty">还没有事件，在上面填好日期和详情就能添加第一条。</p>
+  </section>
+
+  <div class="tools">
+    <button type="button" id="btnCsv">导出 CSV</button>
+    <button type="button" id="btnBackup">备份 JSON</button>
+    <button type="button" id="btnRestore">导入 JSON</button>
+    <span class="spacer"></span>
+    <span class="hint">数据保存在本机浏览器，换设备用备份/导入</span>
+    <input type="file" id="fileInput" accept=".json,application/json" hidden>
+  </div>
+</main>
+
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'dsh.deadline-table.v1';
+  var $ = function (s) { return document.querySelector(s); };
+
+  var tbody = $('#tbody');
+  var board = $('.board');
+  var emptyEl = $('#empty');
+  var statsEl = $('#stats');
+  var form = $('#addForm');
+  var dateInput = $('#newDate');
+  var textInput = $('#newText');
+  var toastEl = $('#toast');
+  var fileInput = $('#fileInput');
+
+  var items = load();
+  var saveTimer = 0;
+  var toastTimer = 0;
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  // 与今天相差的天数；无效日期返回 null
+  function dayDiff(dateStr) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || '');
+    if (!m) return null;
+    var target = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    if (isNaN(target.getTime())) return null;
+    var today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return Math.round((target.getTime() - today.getTime()) / 86400000);
+  }
+
+  function urgency(diff) {
+    if (diff === null) return { cls: 'u-none', text: '未设日期' };
+    if (diff < 0) return { cls: 'u-overdue', text: '逾期 ' + (-diff) + ' 天' };
+    if (diff === 0) return { cls: 'u-today', text: '今天到期' };
+    if (diff <= 3) return { cls: 'u-soon', text: '剩 ' + diff + ' 天' };
+    if (diff <= 7) return { cls: 'u-week', text: '剩 ' + diff + ' 天' };
+    return { cls: 'u-later', text: diff + ' 天后' };
+  }
+
+  function normalize(raw) {
+    if (!Array.isArray(raw)) return null;
+    var out = [];
+    for (var i = 0; i < raw.length; i++) {
+      var it = raw[i];
+      if (!it || typeof it !== 'object') continue;
+      var text = typeof it.text === 'string' ? it.text : '';
+      if (!text.trim()) continue;
+      var date = (typeof it.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(it.date)) ? it.date : '';
+      out.push({
+        id: (typeof it.id === 'string' && it.id) ? it.id : uid(),
+        date: date,
+        text: text,
+        createdAt: Number(it.createdAt) || Date.now()
+      });
+    }
+    return out;
+  }
+
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) return [];
+      return normalize(JSON.parse(raw)) || [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function save() {
+    clearTimeout(saveTimer);
+    try {
+      localStorage.setItem(KEY, JSON.stringify(items));
+    } catch (e) {
+      toast('浏览器不允许保存数据，本次修改可能丢失');
+    }
+  }
+  function saveSoon() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 250);
+  }
+
+  function sorted() {
+    return items.slice().sort(function (a, b) {
+      var da = a.date ? dayDiff(a.date) : null;
+      var db = b.date ? dayDiff(b.date) : null;
+      if (da !== db) {
+        if (da === null) return 1;
+        if (db === null) return -1;
+        return da - db;
+      }
+      return (a.createdAt || 0) - (b.createdAt || 0);
+    });
+  }
+
+  function makeDateCell(it) {
+    var td = document.createElement('td');
+    td.className = 'cell-date';
+    td.setAttribute('data-label', '截止日期');
+
+    var wrap = document.createElement('div');
+    wrap.className = 'datewrap';
+
+    var input = document.createElement('input');
+    input.type = 'date';
+    input.className = 'edit';
+    input.value = it.date || '';
+    input.setAttribute('aria-label', '截止日期');
+    input.addEventListener('change', function () {
+      it.date = input.value;
+      save();
+      render(it.id);
+    });
+
+    wrap.appendChild(input);
+
+    var diff = it.date ? dayDiff(it.date) : null;
+    var u = urgency(diff);
+    if (it.date) {
+      var tag = document.createElement('span');
+      tag.className = 'tag';
+      tag.textContent = u.text;
+      wrap.appendChild(tag);
+    }
+    td.appendChild(wrap);
+    return td;
+  }
+
+  function makeTextCell(it) {
+    var td = document.createElement('td');
+    td.className = 'cell-text';
+    td.setAttribute('data-label', '事件详情');
+
+    var ta = document.createElement('textarea');
+    ta.className = 'edit';
+    ta.rows = 1;
+    ta.value = it.text;
+    ta.maxLength = 500;
+    ta.placeholder = '输入事件详情';
+    ta.setAttribute('aria-label', '事件详情');
+    ta.addEventListener('input', function () {
+      it.text = ta.value;
+      autoGrow(ta);
+      saveSoon();
+    });
+    ta.addEventListener('change', function () {
+      it.text = ta.value;
+      save();
+    });
+    td.appendChild(ta);
+    return td;
+  }
+
+  function autoGrow(el) {
+    if (!el.scrollHeight) return;
+    el.style.height = 'auto';
+    el.style.height = (el.scrollHeight + 2) + 'px';
+  }
+
+  function makeRow(it) {
+    var diff = it.date ? dayDiff(it.date) : null;
+    var u = urgency(diff);
+
+    var tr = document.createElement('tr');
+    tr.className = u.cls;
+    tr.setAttribute('data-id', it.id);
+
+    var tdAct = document.createElement('td');
+    tdAct.className = 'cell-act';
+    var del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'del';
+    del.title = '删除';
+    del.setAttribute('aria-label', '删除这条事件');
+    del.textContent = '✕';
+    del.addEventListener('click', function () { removeItem(it.id); });
+    tdAct.appendChild(del);
+
+    tr.appendChild(makeDateCell(it));
+    tr.appendChild(makeTextCell(it));
+    tr.appendChild(tdAct);
+    return tr;
+  }
+
+  function updateStats(list) {
+    if (!list.length) { statsEl.textContent = ''; return; }
+    var overdue = 0, soon = 0;
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i].date ? dayDiff(list[i].date) : null;
+      if (d === null) continue;
+      if (d < 0) overdue++;
+      else if (d <= 3) soon++;
+    }
+    var txt = '共 ' + list.length + ' 条';
+    if (overdue) txt += ' · 逾期 ' + overdue;
+    if (soon) txt += ' · 3 天内 ' + soon;
+    statsEl.textContent = txt;
+  }
+
+  function render(flashId) {
+    var list = sorted();
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < list.length; i++) frag.appendChild(makeRow(list[i]));
+    tbody.textContent = '';
+    tbody.appendChild(frag);
+    emptyEl.hidden = list.length > 0;
+    board.classList.toggle('is-empty', list.length === 0);
+    var tas = tbody.querySelectorAll('textarea');
+    for (var j = 0; j < tas.length; j++) autoGrow(tas[j]);
+    updateStats(list);
+
+    if (flashId) {
+      var row = tbody.querySelector('tr[data-id="' + (window.CSS && CSS.escape ? CSS.escape(flashId) : flashId) + '"]');
+      if (row) {
+        row.classList.add('flash');
+        setTimeout(function () { row.classList.remove('flash'); }, 1300);
+      }
+    }
+  }
+
+  function removeItem(id) {
+    var idx = -1;
+    for (var i = 0; i < items.length; i++) { if (items[i].id === id) { idx = i; break; } }
+    if (idx < 0) return;
+    var removed = items.splice(idx, 1)[0];
+    save();
+    render();
+    toast('已删除一条事件', function () {
+      items.push(removed);
+      save();
+      render(removed.id);
+    });
+  }
+
+  function toast(msg, onUndo) {
+    toastEl.textContent = '';
+    var span = document.createElement('span');
+    span.textContent = msg;
+    toastEl.appendChild(span);
+
+    if (onUndo) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'undo';
+      btn.textContent = '撤销';
+      btn.addEventListener('click', function () {
+        hideToast();
+        onUndo();
+      });
+      toastEl.appendChild(btn);
+    }
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, 6000);
+  }
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toastEl.hidden = true;
+  }
+
+  function download(content, filename, mime) {
+    var blob = new Blob([content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function exportCsv() {
+    var list = sorted();
+    if (!list.length) { toast('还没有可导出的事件'); return; }
+    var esc = function (v) { return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var lines = ['截止日期,事件详情'];
+    for (var i = 0; i < list.length; i++) {
+      lines.push(esc(list[i].date || '') + ',' + esc(list[i].text));
+    }
+    download('\uFEFF' + lines.join('\r\n'), '截止日期事件表.csv', 'text/csv;charset=utf-8');
+  }
+
+  function backup() {
+    if (!items.length) { toast('还没有可备份的事件'); return; }
+    download(JSON.stringify(sorted(), null, 2), '截止日期事件表-备份.json', 'application/json');
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var text = textInput.value.trim();
+    if (!text) { textInput.focus(); return; }
+    var it = {
+      id: uid(),
+      date: dateInput.value || '',
+      text: text,
+      createdAt: Date.now()
+    };
+    items.push(it);
+    save();
+    render(it.id);
+    textInput.value = '';
+    textInput.focus();
+  });
+
+  $('#btnCsv').addEventListener('click', exportCsv);
+  $('#btnBackup').addEventListener('click', backup);
+  $('#btnRestore').addEventListener('click', function () { fileInput.click(); });
+
+  fileInput.addEventListener('change', function () {
+    var file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    file.text().then(function (text) {
+      var data = normalize(JSON.parse(text));
+      if (!data) throw new Error('文件内容不是事件列表');
+      if (!data.length) throw new Error('文件里没有事件');
+      if (items.length && !window.confirm('导入会覆盖当前的 ' + items.length + ' 条事件，确定继续吗？')) return;
+      items = data;
+      save();
+      render();
+      toast('已导入 ' + data.length + ' 条事件');
+    }).catch(function (err) {
+      window.alert('导入失败：' + (err && err.message ? err.message : '文件格式不正确'));
+    }).then(function () {
+      fileInput.value = '';
+    });
+  });
+
+  // 跨过零点后刷新“逾期/今天”的标记
+  var dayAnchor = todayStr();
+  setInterval(function () {
+    var now = todayStr();
+    if (now !== dayAnchor) { dayAnchor = now; render(); }
+  }, 60000);
+
+  // 离开页面或切换窗口前落盘，避免最后一次输入丢失
+  window.addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') save();
+  });
+
+  // 旋转屏幕 / 改变窗口宽度后重新计算详情行高
+  window.addEventListener('resize', function () {
+    var tas = tbody.querySelectorAll('textarea');
+    for (var i = 0; i < tas.length; i++) autoGrow(tas[i]);
+  });
+
+  dateInput.value = todayStr();
+  render();
+})();
+</script>
+</body>
+</html>
