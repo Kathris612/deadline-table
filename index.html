@@ -211,6 +211,7 @@
 (function () {
   'use strict';
 
+  var BUILD = '2026-12-12 18:08';
   var KEY = 'dsh.deadline-table.v1';
   var HINT_KEY = 'dsh.deadline-table.hint';
 
@@ -574,6 +575,22 @@
   } catch (e) { /* ignore */ }
 
   render();
+
+  // 页面更新后自动绕开浏览器缓存：每次会话最多检查一次
+  (function checkForUpdate() {
+    if (typeof fetch !== 'function') return;
+    if (!/^https?:$/.test(location.protocol)) return;
+    try { if (sessionStorage.getItem('dsh.build.check') === '1') return; } catch (e) { return; }
+    fetch(location.pathname + '?v=' + Date.now(), { cache: 'reload' })
+      .then(function (r) { return r.ok ? r.text() : ''; })
+      .then(function (text) {
+        var m = /var BUILD = '([^']+)'/.exec(text);
+        if (!m || m[1] === BUILD) return;
+        try { sessionStorage.setItem('dsh.build.check', '1'); } catch (e) { return; }
+        location.replace(location.pathname + '?v=' + Date.now());
+      })
+      .catch(function () { /* 离线或拦截，忽略 */ });
+  })();
 })();
 </script>
 </body>
