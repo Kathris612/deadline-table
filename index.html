@@ -27,24 +27,35 @@
     -webkit-text-size-adjust:100%;
     -webkit-tap-highlight-color:transparent;
   }
-  .app{max-width:720px;margin:0 auto;background:var(--card);overflow:hidden}
+  .app{
+    max-width:720px;margin:10px auto;background:var(--card);
+    border-radius:14px;overflow:hidden;
+    box-shadow:0 6px 22px rgba(24,45,65,.10);
+  }
   @media (min-width:760px){
-    .app{margin:28px auto;border-radius:14px;box-shadow:0 10px 34px rgba(24,45,65,.10)}
+    .app{margin:32px auto;border-radius:16px;box-shadow:0 14px 44px rgba(24,45,65,.14)}
   }
 
-  /* ---------- 顶栏 ---------- */
-  .topbar{
-    display:flex;align-items:center;gap:10px;
-    padding:13px 14px;color:#fff;
-    background:linear-gradient(180deg,#37596f,#2c4a61);
+  /* ---------- 文件卡片头 ---------- */
+  .filehead{
+    display:flex;align-items:center;gap:12px;
+    padding:15px 14px 13px;border-bottom:1px solid var(--line-2);
   }
-  .topbar .icon{
-    width:32px;height:32px;flex:0 0 auto;border-radius:8px;
-    background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;
+  .ficon{
+    width:46px;height:46px;flex:0 0 auto;border-radius:12px;
+    background:linear-gradient(180deg,#f5f9fd,#e7eff8);
+    border:1px solid #dbe6f1;
+    display:flex;align-items:center;justify-content:center;
   }
-  .topbar h1{flex:1 1 auto;margin:0;font-size:17px;font-weight:600;letter-spacing:.3px;min-width:0}
-  .autosave{display:flex;align-items:center;gap:5px;font-size:12px;color:rgba(255,255,255,.88);white-space:nowrap}
-  .autosave i{width:7px;height:7px;border-radius:50%;background:#7ed08a;display:inline-block}
+  .finfo{flex:1 1 auto;min-width:0}
+  .fname{
+    font-size:16px;font-weight:600;letter-spacing:.2px;color:#26333f;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .fsub{margin-top:4px;font-size:11.5px;color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .fsub .sep{opacity:.55}
+  .live{flex:0 0 auto;display:flex;align-items:center;gap:5px;font-size:11px;color:#7b8794;white-space:nowrap}
+  .live i{width:6px;height:6px;border-radius:50%;background:#57c46f;display:inline-block}
 
   /* ---------- 提示条 ---------- */
   .hint{
@@ -191,10 +202,9 @@
   @media print{
     body{background:#fff}
     .app{max-width:none;margin:0;border-radius:0;box-shadow:none}
-    .topbar{background:#fff;color:#22303c;border-bottom:1px solid #c9d2da}
-    .topbar .icon{background:#eef1f5}
-    .topbar .icon svg path{stroke:#33556f}
-    .autosave{color:#7b8794}
+    .filehead{border-bottom:1px solid #c9d2da}
+    .ficon{background:#f5f8fb}
+    .live{display:none}
     .hint,.panel,.mini,td.c-del,th.c-del,#toast,.menu{display:none}
     thead th{background:#f3f6f8;color:#22303c}
     tbody tr{border-bottom:1px solid #d8dfe6}
@@ -205,14 +215,23 @@
 </head>
 <body>
 <div class="app">
-  <header class="topbar">
-    <span class="icon" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
-        <path d="M5 5h14M5 12h14M5 19h9" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+  <header class="filehead">
+    <span class="ficon" aria-hidden="true">
+      <svg viewBox="0 0 40 48" width="26" height="31" fill="none">
+        <path d="M6 3h18l9 9v33H6Z" fill="#ffffff" stroke="#b9cde0" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M24 3v9h9" fill="#eaf2fa" stroke="#b9cde0" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M11 24h17M11 30h17M11 36h11" stroke="#93aec6" stroke-width="2" stroke-linecap="round"/>
       </svg>
     </span>
-    <h1>截止日期事件表</h1>
-    <span class="autosave"><i aria-hidden="true"></i>自动保存</span>
+    <div class="finfo">
+      <div class="fname">截止日期事件表.html</div>
+      <div class="fsub">
+        <span id="metaCount">0 项</span>
+        <span class="sep">·</span>
+        <span id="metaTime">尚未保存</span>
+      </div>
+    </div>
+    <span class="live"><i aria-hidden="true"></i>自动保存</span>
   </header>
 
   <div class="hint" id="hint">
@@ -256,9 +275,10 @@
 (function () {
   'use strict';
 
-  var BUILD = '2026-12-14 17:45';
+  var BUILD = '2026-12-14 18:10';
   var KEY = 'dsh.deadline-table.v1';
   var HINT_KEY = 'dsh.deadline-table.hint';
+  var META_KEY = 'dsh.deadline-table.updated';
 
   var tbody = document.getElementById('tbody');
   var countEl = document.getElementById('count');
@@ -267,6 +287,7 @@
   var fileInput = document.getElementById('fileInput');
 
   var items = load();
+  var updatedAt = loadUpdatedAt();
   var saveTimer = 0;
   var toastTimer = 0;
   var openMenu = null;
@@ -356,13 +377,45 @@
     }
   }
 
+  function loadUpdatedAt() {
+    try {
+      var v = Number(localStorage.getItem(META_KEY));
+      return isFinite(v) && v > 0 ? v : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function timeText(ts) {
+    var d = new Date(ts);
+    var now = new Date();
+    var hm = pad(d.getHours()) + ':' + pad(d.getMinutes());
+    var base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var target = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var days = Math.round((base - target) / 86400000);
+    if (days === 0) return '今天 ' + hm;
+    if (days === 1) return '昨天 ' + hm;
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + hm;
+  }
+
+  function updateMeta() {
+    var c = document.getElementById('metaCount');
+    var t = document.getElementById('metaTime');
+    if (!c || !t) return;
+    c.textContent = items.length + ' 项';
+    t.textContent = updatedAt ? '更新于 ' + timeText(updatedAt) : '尚未保存';
+  }
+
   function save() {
     clearTimeout(saveTimer);
     try {
       localStorage.setItem(KEY, JSON.stringify(items));
+      updatedAt = Date.now();
+      localStorage.setItem(META_KEY, String(updatedAt));
     } catch (e) {
       toast('浏览器不允许保存数据，刷新后可能丢失');
     }
+    updateMeta();
   }
   function saveSoon() {
     clearTimeout(saveTimer);
@@ -658,6 +711,7 @@
     for (var j = 0; j < tas.length; j++) autoGrow(tas[j]);
 
     updateCount(list);
+    updateMeta();
 
     if (flashId) {
       var row = tbody.querySelector('tr[data-id="' + flashId + '"]');
