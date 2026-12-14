@@ -21,10 +21,12 @@
     min-height:100dvh;display:flex;flex-direction:column;
     align-items:center;justify-content:center;gap:20px;padding:32px 20px 40px;
   }
+  .desk[hidden]{display:none}
   .file{
     position:relative;width:238px;padding:30px 22px 24px;
     border:0;border-radius:18px;background:#fff;cursor:pointer;
     display:flex;flex-direction:column;align-items:center;gap:6px;
+    text-decoration:none;color:inherit;
     box-shadow:0 18px 44px rgba(24,45,65,.14),0 2px 6px rgba(24,45,65,.06);
     transition:transform .18s ease,box-shadow .18s ease;
     overflow:hidden;
@@ -40,7 +42,7 @@
   .fmeta{font-size:11.5px;color:#93a0ad;text-align:center}
   .fopen{
     margin-top:12px;display:inline-flex;align-items:center;gap:6px;
-    height:34px;padding:0 16px;border-radius:999px;
+    height:34px;padding:0 18px;border-radius:999px;
     background:linear-gradient(180deg,#40729e,#31597c);color:#fff;
     font-size:13px;font-weight:600;letter-spacing:.3px;
     box-shadow:0 3px 10px rgba(49,89,124,.28);
@@ -69,15 +71,35 @@
     background:none;border:0;padding:8px 10px;border-radius:8px;cursor:pointer;
   }
   .bar button:hover,.bar a:hover{background:#eaf1f8}
-  .viewer iframe{
-    flex:1 1 auto;width:100%;border:0;display:block;background:#eef1f5;
+
+  .stage{position:relative;flex:1 1 auto;min-height:0;background:#eef1f5}
+  .stage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#eef1f5}
+
+  .loading{
+    position:absolute;inset:0;z-index:2;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+    background:#f7fafc;color:#7b8794;font-size:13px;text-align:center;padding:24px;
   }
+  .loading[hidden]{display:none}
+  .spinner{
+    width:22px;height:22px;border-radius:50%;
+    border:2px solid #d6e2ee;border-top-color:#3a6b95;
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .fallback{
+    display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:999px;
+    background:linear-gradient(180deg,#40729e,#31597c);color:#fff;
+    font-size:13px;font-weight:600;text-decoration:none;
+    box-shadow:0 3px 10px rgba(49,89,124,.26);
+  }
+  .fallback[hidden]{display:none}
 </style>
 </head>
 <body>
 
 <div class="desk" id="desk">
-  <button type="button" class="file" id="file" aria-label="打开截止日期事件表">
+  <a class="file" id="file" href="https://kathris612.github.io/deadline-table/" aria-label="打开截止日期事件表">
     <svg viewBox="0 0 64 78" width="64" height="78" fill="none" aria-hidden="true">
       <path d="M8 4h34l14 14v54a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" fill="#ffffff" stroke="#c3d3e2" stroke-width="2.2" stroke-linejoin="round"/>
       <path d="M42 4v14h14" fill="#eaf2fa" stroke="#c3d3e2" stroke-width="2.2" stroke-linejoin="round"/>
@@ -86,7 +108,7 @@
     <span class="fname">截止日期事件表</span>
     <span class="fmeta">网页应用 · 点击打开</span>
     <span class="fopen">打开</span>
-  </button>
+  </a>
   <p class="tip">
     打开后可直接编辑，内容保存在你自己的浏览器里<br>
     来源 <a href="https://kathris612.github.io/deadline-table/" target="_blank" rel="noopener">kathris612.github.io</a>
@@ -99,7 +121,14 @@
     <span class="title">截止日期事件表</span>
     <a id="ext" href="https://kathris612.github.io/deadline-table/" target="_blank" rel="noopener">新窗口</a>
   </div>
-  <iframe id="frame" title="截止日期事件表" src="about:blank"></iframe>
+  <div class="stage">
+    <iframe id="frame" title="截止日期事件表" src="about:blank"></iframe>
+    <div class="loading" id="loading">
+      <span class="spinner" id="spinner" aria-hidden="true"></span>
+      <span id="loadingText">正在打开…</span>
+      <a class="fallback" id="fallback" href="https://kathris612.github.io/deadline-table/" target="_blank" rel="noopener" hidden>直接打开</a>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -113,24 +142,65 @@
   var viewer = document.getElementById('viewer');
   var frame = document.getElementById('frame');
   var back = document.getElementById('back');
+  var loading = document.getElementById('loading');
+  var spinner = document.getElementById('spinner');
+  var loadingText = document.getElementById('loadingText');
+  var fallback = document.getElementById('fallback');
+
+  var loaded = false;
+  var slowTimer = 0;
+
+  function preload() {
+    if (frame.getAttribute('src') !== TARGET) frame.setAttribute('src', TARGET);
+  }
 
   function open() {
-    if (frame.getAttribute('src') !== TARGET) frame.setAttribute('src', TARGET);
+    preload();
     desk.hidden = true;
     viewer.hidden = false;
+    if (loaded) {
+      loading.hidden = true;
+      return;
+    }
+    loading.hidden = false;
+    spinner.hidden = false;
+    loadingText.textContent = '正在打开…';
+    fallback.hidden = true;
+    clearTimeout(slowTimer);
+    slowTimer = setTimeout(function () {
+      if (loaded) return;
+      spinner.hidden = true;
+      loadingText.textContent = '加载有点慢，可以直接打开';
+      fallback.hidden = false;
+    }, 7000);
   }
+
   function close() {
     viewer.hidden = true;
     desk.hidden = false;
+    clearTimeout(slowTimer);
   }
 
-  file.addEventListener('click', open);
+  frame.addEventListener('load', function () {
+    if (frame.getAttribute('src') === 'about:blank') return;
+    loaded = true;
+    loading.hidden = true;
+  });
+
+  file.addEventListener('click', function (e) {
+    // 没有脚本或脚本被拦截时，链接本身会直接打开应用
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+    e.preventDefault();
+    open();
+  });
   back.addEventListener('click', close);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !viewer.hidden) close();
   });
 
-  // 支持 #open 直接进入
+  // 提前加载，点「打开」时基本就绪
+  preload();
+
   if (location.hash === '#open') open();
 })();
 </script>
